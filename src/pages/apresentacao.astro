@@ -1,0 +1,215 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { getCollection } from 'astro:content';
+import { grupos, listaGrupos } from '../data/grupos';
+
+const todos = (await getCollection('componentes')).sort((a, b) => a.data.sigla.localeCompare(b.data.sigla));
+const porId = new Map(todos.map(c => [c.data.sigla, c]));
+const nomeDe = (sigla: string) => porId.get(sigla)?.data.nome ?? sigla;
+
+const META_EXTENSAO = 210;
+const fmt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+
+const totalCH = todos.reduce((s, c) => s + c.data.cargaHoraria, 0);
+const totalExt = todos.reduce((s, c) => s + c.data.extensao, 0);
+const totalEad = todos.reduce((s, c) => s + c.data.ead, 0);
+
+const semestres = [1, 2, 3, 4, 5, 6, 7, 8]
+  .map(s => ({ s, comps: todos.filter(c => c.data.semestre === s) }))
+  .filter(x => x.comps.length > 0);
+
+const chPorGrupo = listaGrupos.map(g => {
+  const comps = todos.filter(c => c.data.grupo.includes(g.nome));
+  return { g, n: comps.length, ch: comps.reduce((s, c) => s + c.data.cargaHoraria, 0) };
+});
+const maxChGrupo = Math.max(...chPorGrupo.map(x => x.ch), 1);
+
+const comExtensao = todos.filter(c => c.data.extensao > 0).sort((a, b) => b.data.extensao - a.data.extensao);
+const maxExtensao = Math.max(...comExtensao.map(c => c.data.extensao), 1);
+
+const coresSemestre: Record<number, { barra: string; texto: string; ponto: string }> = {
+  1: { barra: 'from-emerald-600 to-emerald-400', texto: 'text-emerald-300', ponto: 'bg-emerald-400' },
+  2: { barra: 'from-cyan-600 to-cyan-400', texto: 'text-cyan-300', ponto: 'bg-cyan-400' },
+  3: { barra: 'from-amber-600 to-amber-400', texto: 'text-amber-300', ponto: 'bg-amber-400' },
+  4: { barra: 'from-violet-600 to-violet-400', texto: 'text-violet-300', ponto: 'bg-violet-400' },
+  5: { barra: 'from-lime-600 to-lime-400', texto: 'text-lime-300', ponto: 'bg-lime-400' },
+};
+
+const totalSlides = 1 + semestres.length + 4;
+---
+
+<Layout title="Apresentação">
+  <div class="mb-6 h-1 w-full overflow-hidden rounded-full bg-slate-800">
+    <div id="barra" class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-pink-500 transition-all duration-500" style={`width: ${100 / totalSlides}%`}></div>
+  </div>
+
+  <div class="min-h-[70vh] rounded-3xl border border-slate-800 bg-slate-900 p-8 shadow-2xl md:p-12">
+
+    <section data-slide class="flex min-h-[60vh] flex-col justify-center">
+      <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">Licenciatura em Pedagogia</p>
+      <h2 class="mt-3 text-5xl font-extrabold leading-tight text-white md:text-6xl">Proposta da matriz curricular</h2>
+      <p class="mt-6 max-w-2xl text-lg text-slate-400">
+        {todos.length} componentes, organizados em semestres, com os Grupos de Conhecimento do Currículo de Referência e a extensão curricularizada.
+      </p>
+      <div class="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div class="rounded-2xl border border-slate-800 bg-slate-950/60 p-6">
+          <p class="text-xs uppercase tracking-wider text-slate-500">Carga horária</p>
+          <p class="mt-2 text-4xl font-black text-white">{fmt(totalCH)} h</p>
+        </div>
+        <div class="rounded-2xl border border-slate-800 bg-slate-950/60 p-6">
+          <p class="text-xs uppercase tracking-wider text-slate-500">Extensão</p>
+          <p class="mt-2 text-4xl font-black text-pink-300">{fmt(totalExt)} h</p>
+        </div>
+        <div class="rounded-2xl border border-slate-800 bg-slate-950/60 p-6">
+          <p class="text-xs uppercase tracking-wider text-slate-500">EaD</p>
+          <p class="mt-2 text-4xl font-black text-sky-300">{fmt(totalEad)} h</p>
+        </div>
+      </div>
+    </section>
+
+    <section data-slide class="hidden min-h-[60vh]">
+      <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">Grupos de Conhecimento</p>
+      <h2 class="mt-1 text-4xl font-extrabold text-white">Carga horária por grupo</h2>
+      <div class="mt-10 space-y-5">
+        {chPorGrupo.map(({ g, n, ch }) => (
+          <div>
+            <div class="mb-1.5 flex items-baseline justify-between text-sm">
+              <span class={`font-semibold ${g.text}`}>{g.nome}</span>
+              <span class="text-slate-400">{n} componente(s) · {fmt(ch)} h</span>
+            </div>
+            <div class="h-3 overflow-hidden rounded-full bg-slate-800">
+              <div class={`h-full rounded-full ${g.swatch.split(' ')[0]}`} style={`width: ${(ch / maxChGrupo) * 100}%`}></div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section data-slide class="hidden min-h-[60vh]">
+      <p class="text-sm font-semibold uppercase tracking-widest text-pink-300">Extensão curricularizada</p>
+      <h2 class="mt-1 text-4xl font-extrabold text-white">{fmt(totalExt)} h de {META_EXTENSAO} h</h2>
+      <p class="mt-3 text-slate-400">Componentes com carga de extensão, do maior para o menor.</p>
+      <div class="mt-4 flex flex-wrap gap-4 text-xs text-slate-300">
+        {Object.entries(coresSemestre).map(([s, cor]) => (
+          <span class="flex items-center gap-1.5"><span class={`h-2.5 w-2.5 rounded-full ${cor.ponto}`}></span>{s}º semestre</span>
+        ))}
+      </div>
+      <div class="mt-8 space-y-4">
+        {comExtensao.map(c => (
+          <div class="grid grid-cols-[minmax(0,14rem)_1fr_4rem] items-center gap-4 text-sm">
+            <span class="truncate text-slate-200">{c.data.nome}</span>
+            <div class="h-3 overflow-hidden rounded-full bg-slate-800">
+              <div class={`h-full rounded-full bg-gradient-to-r ${coresSemestre[c.data.semestre ?? 1].barra}`} style={`width: ${(c.data.extensao / maxExtensao) * 100}%`}></div>
+            </div>
+            <span class={`text-right font-semibold ${coresSemestre[c.data.semestre ?? 1].texto}`}>{fmt(c.data.extensao)} h</span>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    {semestres.map(({ s, comps }) => {
+      const ch = comps.reduce((acc, c) => acc + c.data.cargaHoraria, 0);
+      const ext = comps.reduce((acc, c) => acc + c.data.extensao, 0);
+      return (
+        <section data-slide class="hidden min-h-[60vh]">
+          <div class="flex flex-wrap items-end justify-between gap-4 border-b border-slate-800 pb-6">
+            <div>
+              <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">Semestre {s}</p>
+              <h2 class="mt-1 text-4xl font-extrabold text-white">{s}º semestre</h2>
+            </div>
+            <p class="text-sm text-slate-400">
+              {comps.length} componentes · {fmt(ch)} h
+              {ext > 0 && <span class="ml-2 text-pink-300">· {fmt(ext)} h de extensão</span>}
+            </p>
+          </div>
+
+          <div class="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {comps.map(c => {
+              const gruposComp = c.data.grupo;
+              return (
+                <div class="rounded-2xl border border-slate-800 bg-slate-950/60 p-5">
+                  <div class="flex items-start justify-between gap-2">
+                    <span class="font-mono text-xs text-slate-500">{c.data.sigla}</span>
+                    {c.data.extensao > 0 && (
+                      <span class="rounded-full bg-pink-500/15 px-2 py-0.5 text-[11px] font-semibold text-pink-300 ring-1 ring-pink-500/30">✨ {c.data.extensao} h ext.</span>
+                    )}
+                  </div>
+                  <h3 class="mt-2 text-lg font-bold text-white">{c.data.nome}</h3>
+                  <div class="mt-3 flex flex-wrap gap-1.5">
+                    {gruposComp.map(nomeGrupo => {
+                      const g = grupos[nomeGrupo];
+                      const badgeClass = g ? g.badge : 'bg-slate-800 text-slate-300 ring-slate-700';
+                      return (
+                        <span class={`rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ${badgeClass}`}>{nomeGrupo}</span>
+                      );
+                    })}
+                  </div>
+                  <p class="mt-4 text-xs text-slate-500">
+                    {c.data.prerequisitos.length > 0
+                      ? <>Pré-requisitos: <span class="text-slate-300">{c.data.prerequisitos.map(p => nomeDe(p)).join(', ')}</span></>
+                      : 'Sem pré-requisitos'}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      );
+    })}
+
+    <section data-slide class="hidden flex min-h-[60vh] flex-col items-center justify-center text-center">
+      <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">Mapa interativo</p>
+      <h2 class="mt-3 text-4xl font-extrabold text-white">Pré-requisitos entre componentes</h2>
+      <p class="mt-4 max-w-xl text-slate-400">Explore a cadeia de pré-requisitos de cada disciplina, filtre por grupo de conhecimento e veja os detalhes em tela cheia.</p>
+      <a href="/mapa" class="mt-8 inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-6 py-3 font-medium text-white shadow transition hover:bg-emerald-500">
+        Abrir o mapa →
+      </a>
+    </section>
+
+    <section data-slide class="hidden flex min-h-[60vh] flex-col items-center justify-center text-center">
+      <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">Simulação de horários</p>
+      <h2 class="mt-3 text-4xl font-extrabold text-white">Distribuição e grade semanal</h2>
+      <p class="mt-4 max-w-xl text-slate-400">Teste diferentes distribuições automáticas para as aulas presenciais, evitando aulas isoladas e otimizando blocos por semestre.</p>
+      <a href="/horario" class="mt-8 inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-6 py-3 font-medium text-white shadow transition hover:bg-emerald-500">
+        Simular horários →
+      </a>
+    </section>
+  </div>
+
+  <div class="mt-6 flex items-center justify-between">
+    <button id="anterior" class="rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white ring-1 ring-slate-700 transition hover:bg-slate-700">← Anterior</button>
+    <div class="text-center">
+      <span id="contador" class="text-sm text-slate-400">1 / {totalSlides}</span>
+      <p class="mt-1 text-[11px] text-slate-600">Dados atualizados a partir de <code class="font-mono">src/content/componentes</code></p>
+    </div>
+    <button id="proximo" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow transition hover:bg-emerald-500">Próximo →</button>
+  </div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll<HTMLElement>('[data-slide]'));
+    const contador = document.getElementById('contador')!;
+    const barra = document.getElementById('barra')!;
+    const btnAnterior = document.getElementById('anterior')!;
+    const btnProximo = document.getElementById('proximo')!;
+    let atual = 0;
+
+    function mostrar(i: number) {
+      atual = Math.max(0, Math.min(slides.length - 1, i));
+      slides.forEach((s, k) => s.classList.toggle('hidden', k !== atual));
+      contador.textContent = `${atual + 1} / ${slides.length}`;
+      barra.style.width = `${((atual + 1) / slides.length) * 100}%`;
+
+      btnAnterior.style.visibility = atual === 0 ? 'hidden' : 'visible';
+      btnProximo.style.visibility = atual === slides.length - 1 ? 'hidden' : 'visible';
+    }
+
+    document.getElementById('anterior')!.addEventListener('click', () => mostrar(atual - 1));
+    document.getElementById('proximo')!.addEventListener('click', () => mostrar(atual + 1));
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight') mostrar(atual + 1);
+      if (e.key === 'ArrowLeft') mostrar(atual - 1);
+    });
+
+    mostrar(0);
+  </script>
+</Layout>

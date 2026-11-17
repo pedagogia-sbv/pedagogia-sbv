@@ -1,0 +1,93 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { getCollection } from 'astro:content';
+import { REGRAS, lerFrontmatter, verificar, type Nivel } from '../data/verificacoes';
+
+const componentes = await getCollection('componentes');
+const brutos = import.meta.glob('../content/componentes/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const fmPorSigla = new Map(Object.values(brutos).map(t => {
+  const fm = lerFrontmatter(t);
+  return [fm.sigla, fm] as const;
+}));
+const achados = verificar(componentes.map(c => ({ data: c.data, body: c.body, fm: fmPorSigla.get(c.data.sigla) })));
+
+const ordem: Nivel[] = ['erro', 'aviso', 'pendencia'];
+const ordenados = [...achados].sort(
+  (a, b) => ordem.indexOf(a.nivel) - ordem.indexOf(b.nivel) || a.sigla.localeCompare(b.sigla),
+);
+
+const niveis: Record<Nivel, { rotulo: string; classe: string }> = {
+  erro: { rotulo: 'Erro', classe: 'bg-rose-500/15 text-rose-300 ring-rose-500/30' },
+  aviso: { rotulo: 'Aviso', classe: 'bg-amber-500/15 text-amber-300 ring-amber-500/30' },
+  pendencia: { rotulo: 'Pendência', classe: 'bg-sky-500/15 text-sky-300 ring-sky-500/30' },
+};
+const total = (n: Nivel) => achados.filter(a => a.nivel === n).length;
+---
+
+<Layout title="Verificação">
+  <div class="space-y-10">
+    <section class="rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 to-emerald-950/30 p-8 shadow-2xl">
+      <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">Painel de acompanhamento da reformulação</p>
+      <h1 class="mt-2 text-4xl font-extrabold tracking-tight text-white">Inconsistências nos componentes</h1>
+      <p class="mt-4 max-w-6xl leading-relaxed text-slate-300">
+        Verificação automática dos dados de cada componente: carga horária, aulas semanais, presenciais, EaD, extensão, pré-requisitos e conhecimentos essenciais.
+      </p>
+
+      <div class="mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">
+        {ordem.map(n => (
+          <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+            <p class="text-xs uppercase tracking-wider text-slate-500">{niveis[n].rotulo}s</p>
+            <p class="mt-1 text-2xl font-bold text-white">{total(n)}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+      {ordenados.length === 0 ? (
+        <p class="text-slate-300">Nenhuma inconsistência encontrada.</p>
+      ) : (
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead>
+              <tr class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-500">
+                <th class="pb-3 pr-4 font-semibold">Componente</th>
+                <th class="pb-3 pr-4 font-semibold">Nível</th>
+                <th class="pb-3 font-semibold">Detalhe</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ordenados.map(a => (
+                <tr class="border-b border-slate-800/60">
+                  <td class="py-3 pr-4">
+                    <a href={`/componentes/${a.sigla.toLowerCase()}`} class="font-mono text-slate-200 transition hover:text-emerald-300">{a.sigla}</a>
+                  </td>
+                  <td class="py-3 pr-4">
+                    <span class={`rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ${niveis[a.nivel].classe}`}>{niveis[a.nivel].rotulo}</span>
+                  </td>
+                  <td class="py-3 text-slate-300">{a.mensagem}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+
+    <section class="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+      <h2 class="text-xl font-bold text-white">O que é verificado</h2>
+      <p class="mt-2 text-sm text-slate-400">Cada regra roda sobre os dados de todos os componentes. Erros indicam dado inconsistente; avisos indicam algo a revisar; pendências indicam texto ainda não preenchido.</p>
+      <ul class="mt-6 divide-y divide-slate-800">
+        {REGRAS.map(r => (
+          <li class="flex flex-col gap-2 py-4 md:flex-row md:items-start md:gap-6">
+            <div class="flex items-center gap-3 md:w-72 md:shrink-0">
+              <span class={`rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ${niveis[r.nivel].classe}`}>{niveis[r.nivel].rotulo}</span>
+              <span class="font-semibold text-slate-100">{r.titulo}</span>
+            </div>
+            <p class="text-sm text-slate-300">{r.descricao}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  </div>
+</Layout>

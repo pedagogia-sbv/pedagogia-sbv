@@ -1,0 +1,125 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { getCollection, render } from 'astro:content';
+import { grupos } from '../../data/grupos';
+
+export async function getStaticPaths() {
+  const componentes = await getCollection('componentes');
+  return componentes.map(c => {
+    const dependentes = componentes.filter(o => o.data.prerequisitos.includes(c.data.sigla));
+    return {
+      params: { sigla: c.data.sigla.toLowerCase() },
+      props: { c, dependentes, todos: componentes },
+    };
+  });
+}
+
+const { c, dependentes, todos } = Astro.props;
+const { Content } = await render(c);
+const gruposComp = c.data.grupo;
+const gPrincipal = (grupos as Record<string, unknown>)[gruposComp[0]] as { badge?: string; nome?: string } | undefined;
+const porSigla = new Map(todos.map(o => [o.data.sigla, o]));
+const preRequisitos = c.data.prerequisitos.map(s => porSigla.get(s)).filter(Boolean);
+const sem = c.data.semestre === null ? 'Optativa' : `${c.data.semestre}º semestre`;
+const fmt1 = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const doSemestre = c.data.semestre === null ? [] : todos.filter(o => o.data.semestre === c.data.semestre);
+const subtotalSemestre = doSemestre.reduce((s, o) => s + o.data.cargaHoraria, 0);
+const extensaoSemestre = doSemestre.reduce((s, o) => s + o.data.extensao, 0);
+---
+
+<Layout title={c.data.nome}>
+  <a href="/" class="mb-6 inline-flex items-center gap-1 text-sm font-medium text-emerald-400 hover:text-emerald-300">
+    &larr; Voltar para a estrutura curricular
+  </a>
+
+  <div class="grid grid-cols-1 gap-8 lg:grid-cols-3">
+    <article class="lg:col-span-2 rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-xl">
+      <p class="font-mono text-sm text-slate-500">{c.data.sigla}</p>
+      <h1 class="mt-1 text-3xl font-extrabold tracking-tight text-white">{c.data.nome}</h1>
+      <div class="mt-4 flex flex-wrap gap-1.5">
+        {gruposComp.map(nomeGrupo => {
+          const g = (grupos as Record<string, unknown>)[nomeGrupo] as { badge?: string; nome?: string } | undefined;
+          const badgeClass = g && g.badge ? g.badge : 'bg-slate-800 text-slate-300 ring-slate-700';
+          const grupoSlug = nomeGrupo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+          return (
+            <a href={`/grupos/${grupoSlug}`} class={`inline-block rounded-full px-3 py-1 text-sm font-medium ring-1 transition hover:opacity-80 ${badgeClass}`}>
+              {nomeGrupo}
+            </a>
+          );
+        })}
+      </div>
+
+      <div class="mt-8 space-y-1 rounded-xl border border-slate-800 bg-slate-950/60 p-5 text-sm text-slate-300">
+        <p><span class="text-slate-500">Semestre:</span> {sem}{c.data.semestre !== null && ` (Subtotal: ${fmt1(subtotalSemestre)}h | Extensão: ${fmt1(extensaoSemestre)}h)`}</p>
+        <p><span class="text-slate-500">Carga Horária Total:</span> {fmt1(c.data.cargaHoraria)}h</p>
+        <p><span class="text-slate-500">Grupo(s) de Conhecimento:</span> {gruposComp.join(', ')}</p>
+        <p><span class="text-slate-500">Aulas Presenciais:</span> {c.data.presenciais * 20}</p>
+        <p><span class="text-slate-500">Carga Horária de Extensão:</span> {fmt1(c.data.extensao)}h</p>
+        <p><span class="text-slate-500">Carga Horária EaD:</span> {fmt1(c.data.ead)}h</p>
+      </div>
+
+      <div class="conteudo mt-8">
+        {c.data.essenciais && c.data.essenciais.length > 0 && (
+          <section class="mb-8">
+            <h2 class="text-xl font-bold text-white mb-3">Conhecimentos essenciais do Currículo de Referência</h2>
+            <ul class="list-disc pl-5 space-y-1 text-slate-300">
+              {c.data.essenciais.map(item => (
+                <li>{item}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <Content />
+      </div>
+    </article>
+
+    <aside class="space-y-6">
+      <div class="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500">Dados</h2>
+        <dl class="mt-4 space-y-3 text-sm">
+          <div class="flex justify-between"><dt class="text-slate-400">Semestre</dt><dd class="font-medium text-slate-100">{sem}</dd></div>
+          <div class="flex justify-between"><dt class="text-slate-400">Aulas presenciais por semana</dt><dd class="font-medium text-slate-100">{c.data.presenciais}</dd></div>
+          <div class="flex justify-between"><dt class="text-slate-400">Extensão</dt><dd class="font-medium text-pink-300">{c.data.extensao} h</dd></div>
+          <div class="flex justify-between"><dt class="text-slate-400">EaD</dt><dd class="font-medium text-sky-300">{c.data.ead} h</dd></div>
+          <div class="flex justify-between"><dt class="text-slate-400">Carga horária total</dt><dd class="font-medium text-slate-100">{c.data.cargaHoraria} h</dd></div>
+        </dl>
+      </div>
+
+      <div class="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500">Pré-requisitos</h2>
+        {preRequisitos.length === 0 ? (
+          <p class="mt-3 text-sm text-slate-400">Nenhum.</p>
+        ) : (
+          <ul class="mt-3 space-y-2">
+            {preRequisitos.map(p => (
+              <li>
+                <a href={`/componentes/${p!.data.sigla.toLowerCase()}`} class="flex items-center justify-between rounded-lg bg-slate-800/60 px-3 py-2 text-sm text-slate-200 transition hover:bg-slate-800 hover:text-emerald-300">
+                  <span>{p!.data.nome}</span>
+                  <span class="font-mono text-xs text-slate-500">{p!.data.sigla}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div class="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500">É pré-requisito de</h2>
+        {dependentes.length === 0 ? (
+          <p class="mt-3 text-sm text-slate-400">Nenhum componente.</p>
+        ) : (
+          <ul class="mt-3 space-y-2">
+            {dependentes.map(d => (
+              <li>
+                <a href={`/componentes/${d.data.sigla.toLowerCase()}`} class="flex items-center justify-between rounded-lg bg-slate-800/60 px-3 py-2 text-sm text-slate-200 transition hover:bg-slate-800 hover:text-emerald-300">
+                  <span>{d.data.nome}</span>
+                  <span class="font-mono text-xs text-slate-500">{d.data.sigla}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </aside>
+  </div>
+</Layout>

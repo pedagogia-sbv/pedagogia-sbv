@@ -1,0 +1,518 @@
+---
+import { getCollection } from 'astro:content';
+import { grupos, listaGrupos } from '../data/grupos';
+import Painel from './Painel.astro';
+
+interface Props {
+  modo?: 'slide' | 'pagina' | 'tela';
+}
+
+const { modo = 'slide' } = Astro.props;
+const tela = modo === 'tela';
+
+const todos = (await getCollection('componentes')).sort((a, b) => a.data.sigla.localeCompare(b.data.sigla));
+const porId = new Map(todos.map(c => [c.data.sigla, c]));
+
+const CARD_W = 210;
+const CARD_H = 84;
+const GAP = 20;
+const ROW_H = 130;
+const LABEL_W = 110;
+const PAD = 24;
+
+const linhas = [
+  ...[1, 2, 3, 4, 5, 6, 7, 8].map(s => ({
+    label: `${s}º semestre`,
+    comps: todos.filter(c => c.data.semestre === s),
+  })),
+  ...(todos.some(c => c.data.semestre === null && c.data.tipo !== 'Eletivo') ? [{
+    label: 'Optativas',
+    comps: todos.filter(c => c.data.semestre === null && c.data.tipo !== 'Eletivo'),
+  }] : []),
+  ...(todos.some(c => c.data.semestre === null && c.data.tipo === 'Eletivo') ? [{
+    label: 'Eletivas',
+    comps: todos.filter(c => c.data.semestre === null && c.data.tipo === 'Eletivo'),
+  }] : []),
+];
+
+const larguraDaLinha = (n: number) => n * CARD_W + (n - 1) * GAP;
+const larguraMaxLinha = Math.max(...linhas.map(l => larguraDaLinha(l.comps.length)));
+const W = LABEL_W + PAD * 2 + larguraMaxLinha;
+const H = PAD * 2 + linhas.length * ROW_H;
+
+const posicoes = new Map<string, { x: number; y: number; linha: number }>();
+const centros = new Map<string, number>();
+
+linhas.forEach((l, i) => {
+  const posicaoMedia = (c: (typeof todos)[number]) => {
+    const xs = c.data.prerequisitos.map(p => centros.get(p)).filter((v): v is number => v !== undefined);
+    return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : Number.POSITIVE_INFINITY;
+  };
+  const ordenados = [...l.comps].sort((a, b) => {
+    const d = posicaoMedia(a) - posicaoMedia(b);
+    return Number.isNaN(d) || d === 0 ? a.data.sigla.localeCompare(b.data.sigla) : d;
+  });
+
+  const x0 = LABEL_W + PAD + (larguraMaxLinha - larguraDaLinha(ordenados.length)) / 2;
+  const y = PAD + i * ROW_H;
+  ordenados.forEach((c, j) => {
+    const x = x0 + j * (CARD_W + GAP);
+    posicoes.set(c.data.sigla, { x, y, linha: i });
+    centros.set(c.data.sigla, x + CARD_W / 2);
+  });
+});
+
+const usosPorLinha = new Map<number, number>();
+const arestas = todos.flatMap(c =>
+  c.data.prerequisitos
+    .filter(p => posicoes.has(p) && posicoes.has(c.data.sigla))
+    .map(p => {
+      const a = posicoes.get(p)!;
+      const b = posicoes.get(c.data.sigla)!;
+      const usos = usosPorLinha.get(a.linha) ?? 0;
+      usosPorLinha.set(a.linha, usos + 1);
+      const sx = a.x + CARD_W / 2;
+      const sy = a.y + CARD_H;
+      const tx = b.x + CARD_W / 2;
+      const ty = b.y;
+      const canal = sy + 10 + (usos % 5) * 9;
+      return { from: p, to: c.data.sigla, d: `M${sx},${sy} L${sx},${canal} L${tx},${canal} L${tx},${ty}` };
+    })
+);
+
+const ehPreRequisito = (a: string, b: string) => {
+  const ca = porId.get(a);
+  const cb = porId.get(b);
+  return !!ca && !!cb && (ca.data.prerequisitos.includes(b) || cb.data.prerequisitos.includes(a));
+};
+
+const paresDoGrupo = todos.flatMap((a, i) =>
+  todos.slice(i + 1)
+    .filter(b =>
+      a.data.grupo.some(g => b.data.grupo.includes(g)) &&
+      posicoes.has(a.data.sigla) &&
+      posicoes.has(b.data.sigla) &&
+      !ehPreRequisito(a.data.sigla, b.data.sigla)
+    )
+    .map(b => {
+      const pa = posicoes.get(a.data.sigla)!;
+      const pb = posicoes.get(b.data.sigla)!;
+      const [alta, baixa] = pa.y < pb.y || (pa.y === pb.y && pa.x < pb.x) ? [pa, pb] : [pb, pa];
+      const [siglaAlta, siglaBaixa] = alta === pa ? [a.data.sigla, b.data.sigla] : [b.data.sigla, a.data.sigla];
+      let d: string;
+      if (alta.y === baixa.y) {
+        const esquerda = alta.x < baixa.x ? alta : baixa;
+        const direita = esquerda === alta ? baixa : alta;
+        d = `M${esquerda.x + CARD_W},${esquerda.y + CARD_H / 2} L${direita.x},${direita.y + CARD_H / 2}`;
+      } else {
+        const sx = alta.x + CARD_W / 2;
+        const sy = alta.y + CARD_H;
+        const tx = baixa.x + CARD_W / 2;
+        const ty = baixa.y;
+        const meio = (ty - sy) / 2;
+        d = `M${sx},${sy} C${sx},${sy + meio} ${tx},${ty - meio} ${tx},${ty}`;
+      }
+      return { a: siglaAlta, b: siglaBaixa, grupo: a.data.grupo[0], d };
+    })
+);
+
+const dados = Object.fromEntries(
+  todos.map(c => [
+    c.data.sigla,
+    {
+      nome: c.data.nome,
+      semestre: c.data.semestre,
+      tipo: c.data.tipo,
+      grupo: c.data.grupo,
+      ch: c.data.cargaHoraria,
+      extensao: c.data.extensao,
+      pre: c.data.prerequisitos.filter(p => porId.has(p)),
+      dep: todos.filter(o => o.data.prerequisitos.includes(c.data.sigla)).map(o => o.data.sigla),
+    },
+  ])
+);
+
+const viewportClasses = {
+  slide: 'max-h-[70vh] overflow-auto rounded-2xl border border-slate-800 bg-slate-950 p-4',
+  pagina: 'h-[calc(100vh-17rem)] min-h-[420px] overflow-auto rounded-2xl border border-slate-800 bg-slate-950 p-4',
+  tela: 'fixed inset-0 overflow-auto bg-slate-950 p-6',
+}[modo];
+
+const barraClasses = tela ? '' : 'flex flex-wrap items-start justify-between gap-3';
+const raizClasses = tela ? '' : 'flex flex-col gap-4';
+const infoClasses = 'min-h-[4.5rem] rounded-xl border border-slate-800 bg-slate-900 p-4 text-sm text-slate-400';
+const botaoZoom = 'rounded-md px-3 py-1 font-semibold text-slate-200 transition hover:bg-slate-700';
+const botaoAcao = 'rounded-md px-2 py-1 text-xs font-medium transition hover:bg-slate-700';
+---
+
+<div data-mapa-raiz data-modo={modo} class={raizClasses}>
+  <div class={barraClasses}>
+    <Painel nome="grupos" titulo="Grupos de conhecimentos essenciais" flutuante={tela} classe={tela ? 'w-[28rem] max-w-[calc(100vw-2rem)]' : 'flex-1'}>
+      <div class="flex flex-wrap gap-2">
+        {listaGrupos.map(g => (
+          <button data-filtro={g.nome} class={`rounded-full px-3 py-1 text-xs font-medium ring-1 transition ${g.badge}`}>{g.nome}</button>
+        ))}
+      </div>
+      <label class="mt-4 flex cursor-pointer items-center gap-2 text-xs text-slate-300">
+        <input type="checkbox" data-relacoes class="h-3.5 w-3.5 accent-emerald-500" checked/>
+        Mostrar relações do mesmo grupo de conhecimento
+      </label>
+      <p class="mt-2 text-[11px] leading-relaxed text-slate-500">
+        Linha sólida: pré-requisito. Linha tracejada: mesmo grupo de conhecimento (aparece ao selecionar uma disciplina).
+      </p>
+    </Painel>
+
+    {!tela && (
+      <Painel nome="zoom" titulo="Zoom">
+        <div class="flex items-center gap-1 text-sm">
+          <button data-zoom="-" class={botaoZoom}>−</button>
+          <span data-zoom-valor class="w-14 text-center font-mono text-xs text-slate-300">90%</span>
+          <button data-zoom="+" class={botaoZoom}>+</button>
+          <button data-zoom="ajustar" class={`${botaoAcao} text-emerald-300`}>Ajustar</button>
+          <button data-limpar class={`${botaoAcao} text-slate-300`}>Limpar</button>
+        </div>
+      </Painel>
+    )}
+  </div>
+
+  <div data-viewport class={`${viewportClasses} fluxo-scroll`}>
+    <div data-mapa data-largura={W} class="relative" style={`width: ${W}px; height: ${H}px`}>
+      {linhas.map((l, i) => (
+        <div class="absolute left-0 flex items-center text-xs font-semibold uppercase tracking-wider text-slate-500" style={`top: ${PAD + i * ROW_H}px; height: ${CARD_H}px; width: ${LABEL_W}px`}>
+          {l.label}
+        </div>
+      ))}
+
+      <svg class="absolute inset-0" width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+        <defs>
+          <marker id="seta-mapa" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+            <path d="M0,0 L8,4 L0,8 z" fill="#64748b"></path>
+          </marker>
+        </defs>
+        {arestas.map(a => (
+          <path data-edge data-from={a.from} data-to={a.to} d={a.d} fill="none" stroke="#475569" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#seta-mapa)"></path>
+        ))}
+        {paresDoGrupo.map(p => (
+          <path data-relacao data-a={p.a} data-b={p.b} data-grupo={p.grupo} d={p.d} fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 4" style="display: none"></path>
+        ))}
+      </svg>
+
+      {todos.filter(c => posicoes.has(c.data.sigla)).map(c => {
+        const p = posicoes.get(c.data.sigla)!;
+        const g = grupos[c.data.grupo[0]];
+        const cardClass = g ? g.card : 'border-slate-800';
+        return (
+          <button
+            data-node={c.data.sigla}
+            data-grupo={c.data.grupo.join(',')}
+            class={`absolute flex flex-col justify-between rounded-xl border bg-slate-900 p-3 text-left transition hover:bg-slate-800 ${cardClass}`}
+            style={`left: ${p.x}px; top: ${p.y}px; width: ${CARD_W}px; height: ${CARD_H}px`}
+          >
+            <span class="flex items-center justify-between">
+              <span class="font-mono text-[10px] text-slate-500">{c.data.sigla}</span>
+              <span class="flex items-center gap-1">
+                {c.data.semestre === null && (
+                  <span class={`text-[10px] font-semibold ${c.data.tipo === 'Eletivo' ? 'text-cyan-300' : 'text-amber-300'}`}>
+                    {c.data.tipo === 'Eletivo' ? 'ELE' : 'OPT'}
+                  </span>
+                )}
+                {c.data.extensao > 0 && <span class="text-[10px] font-semibold text-pink-300">EXT</span>}
+              </span>
+            </span>
+            <span class="line-clamp-2 text-sm font-semibold leading-tight text-slate-100">{c.data.nome}</span>
+          </button>
+        );
+      })}
+    </div>
+  </div>
+
+  <Painel nome="detalhes" titulo="Detalhes" flutuante={tela} classe={tela ? 'w-96 max-w-[calc(100vw-2rem)]' : 'mt-4'}>
+    <div data-info class={infoClasses}>
+      Clique em uma disciplina para ver sua cadeia de pré-requisitos e dependentes. Use os filtros para destacar um grupo.
+    </div>
+  </Painel>
+
+  {tela && (
+    <nav data-dock class="fixed bottom-4 left-4 right-4 z-40 flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/95 p-2 text-xs shadow-2xl backdrop-blur sm:left-auto sm:right-4 sm:justify-start">
+      <button data-mostrar="grupos" class="rounded-lg px-2.5 py-1.5 font-medium text-slate-200 ring-1 ring-slate-700 transition hover:bg-slate-800">Grupos</button>
+      <span class="hidden h-5 w-px bg-slate-700 sm:inline-block"></span>
+      <button data-zoom="-" class={botaoZoom}>−</button>
+      <span data-zoom-valor class="w-10 text-center font-mono text-xs text-slate-300">90%</span>
+      <button data-zoom="+" class={botaoZoom}>+</button>
+      <button data-zoom="ajustar" class={`${botaoAcao} text-emerald-300`}>Ajustar</button>
+      <button data-limpar class={`${botaoAcao} text-slate-300`}>Limpar</button>
+      <span class="hidden h-5 w-px bg-slate-700 sm:inline-block"></span>
+      <button data-restaurar class="rounded-lg px-2.5 py-1.5 font-medium text-emerald-300 ring-1 ring-emerald-700/50 transition hover:bg-slate-800">Restaurar</button>
+      <a href="/" class="rounded-lg px-2.5 py-1.5 font-medium text-slate-400 transition hover:text-white">← Voltar</a>
+    </nav>
+  )}
+
+  <script type="application/json" data-grafo set:html={JSON.stringify(dados)}></script>
+</div>
+
+<script>
+  const raiz = document.querySelector<HTMLElement>('[data-mapa-raiz]');
+  if (raiz) {
+    const dadosEl = raiz.querySelector<HTMLScriptElement>('[data-grafo]')!;
+    const grafo = JSON.parse(dadosEl.textContent!) as Record<
+      string,
+      { nome: string; semestre: number | null; tipo?: string; grupo: string; ch: number; extensao: number; pre: string[]; dep: string[] }
+    >;
+    const viewport = raiz.querySelector<HTMLElement>('[data-viewport]')!;
+    const mapa = raiz.querySelector<HTMLElement>('[data-mapa]')!;
+    const info = raiz.querySelector<HTMLElement>('[data-info]');
+    const zoomValor = raiz.querySelector<HTMLElement>('[data-zoom-valor]')!;
+    const nos = Array.from(raiz.querySelectorAll<HTMLElement>('[data-node]'));
+    const arestas = Array.from(raiz.querySelectorAll<SVGPathElement>('[data-edge]'));
+    const relacoes = Array.from(raiz.querySelectorAll<SVGPathElement>('[data-relacao]'));
+    const filtros = Array.from(raiz.querySelectorAll<HTMLButtonElement>('[data-filtro]'));
+    const interruptorRelacoes = raiz.querySelector<HTMLInputElement>('[data-relacoes]')!;
+    const larguraBase = Number(mapa.dataset.largura);
+    const emTela = raiz.dataset.modo === 'tela';
+    const grupoDe = new Map(nos.map(n => [n.dataset.node!, n.dataset.grupo!.split(',')]));
+
+    let selecionado: string | null = null;
+    let filtro: string | null = null;
+    let zoom = 0.9;
+
+    const chaveRelacoes = 'fluxo-relacoes';
+    if (localStorage.getItem(chaveRelacoes) === null) {
+      localStorage.setItem(chaveRelacoes, '1');
+    }
+    interruptorRelacoes.checked = localStorage.getItem(chaveRelacoes) === '1';
+    interruptorRelacoes.addEventListener('change', () => {
+      localStorage.setItem(chaveRelacoes, interruptorRelacoes.checked ? '1' : '0');
+      aplicar();
+    });
+
+    function fechamento(inicio: string, campo: 'pre' | 'dep'): string[] {
+      const visitados = new Set<string>();
+      const pilha = [...grafo[inicio][campo]];
+      while (pilha.length) {
+        const no = pilha.pop()!;
+        if (visitados.has(no)) continue;
+        visitados.add(no);
+        pilha.push(...(grafo[no]?.[campo] ?? []));
+      }
+      return [...visitados];
+    }
+
+    function mostrarInfo() {
+      if (!info) return;
+      if (!selecionado) {
+        info.textContent = 'Clique em uma disciplina para ver sua cadeia de pré-requisitos e dependentes. Use os filtros para destacar um grupo.';
+        return;
+      }
+      const d = grafo[selecionado];
+      const sem = d.semestre === null ? (d.tipo === 'Eletivo' ? 'Eletiva' : 'Optativa') : `${d.semestre}º semestre`;
+      const lista = (ids: string[]) => (ids.length ? ids.map(i => grafo[i]?.nome ?? i).join(', ') : 'nenhum');
+      info.innerHTML = '';
+      const titulo = document.createElement('p');
+      titulo.className = 'text-base font-semibold text-slate-100';
+      titulo.textContent = `${d.nome} (${selecionado})`;
+      const detalhe = document.createElement('p');
+      detalhe.className = 'mt-1 text-xs text-slate-400';
+      const gruposStr = Array.isArray(d.grupo) ? d.grupo.join(', ') : d.grupo;
+      detalhe.textContent = `${sem} · ${gruposStr} · ${d.ch} h${d.extensao > 0 ? ` · ${d.extensao} h de extensão` : ''}`;
+      const pre = document.createElement('p');
+      pre.className = 'mt-3 text-slate-300';
+      pre.textContent = `Pré-requisitos: ${lista(d.pre)}`;
+      const dep = document.createElement('p');
+      dep.className = 'mt-1 text-slate-300';
+      dep.textContent = `É pré-requisito de: ${lista(d.dep)}`;
+      info.append(titulo, detalhe, pre, dep);
+    }
+
+    function aplicar() {
+      const cadeia = selecionado
+        ? new Set([selecionado, ...fechamento(selecionado, 'pre'), ...fechamento(selecionado, 'dep')])
+        : null;
+
+      const relacoesAtivas = selecionado && interruptorRelacoes.checked
+        ? relacoes.filter(r => r.dataset.a === selecionado || r.dataset.b === selecionado)
+        : [];
+
+      const visiveis = cadeia
+        ? new Set([...cadeia, ...relacoesAtivas.flatMap(r => [r.dataset.a!, r.dataset.b!])])
+        : null;
+
+      const passa = (id: string) =>
+        (!visiveis || visiveis.has(id)) && (!filtro || (grupoDe.get(id) || []).includes(filtro));
+
+      nos.forEach(n => {
+        const id = n.dataset.node!;
+        n.classList.toggle('opacity-20', !passa(id));
+        n.classList.toggle('ring-2', id === selecionado);
+        n.classList.toggle('ring-emerald-400', id === selecionado);
+      });
+
+      arestas.forEach(a => {
+        const de = a.dataset.from!;
+        const para = a.dataset.to!;
+        const destacada = !!cadeia && cadeia.has(de) && cadeia.has(para);
+        a.setAttribute('stroke', destacada ? '#34d399' : '#475569');
+        a.setAttribute('stroke-width', destacada ? '2.5' : '1.5');
+        a.style.opacity = passa(de) && passa(para) ? '1' : '0.1';
+      });
+
+      relacoes.forEach(r => {
+        const ativa = relacoesAtivas.includes(r);
+        r.style.display = ativa ? '' : 'none';
+        r.setAttribute('stroke', ativa ? '#cbd5e1' : '#94a3b8');
+        r.setAttribute('stroke-width', ativa ? '2' : '1.5');
+      });
+
+      filtros.forEach(o => o.classList.toggle('ring-4', o.dataset.filtro === filtro));
+      mostrarInfo();
+    }
+
+    function larguraAjustada(): number {
+      if (viewport.clientWidth === 0) return 1;
+      return Math.min(1, (viewport.clientWidth - 48) / larguraBase);
+    }
+
+    function aplicarZoom(novo: number) {
+      zoom = Math.max(0.5, Math.min(1.5, Math.round(novo * 10) / 10));
+      mapa.style.setProperty('zoom', String(zoom));
+      zoomValor.textContent = `${Math.round(zoom * 100)}%`;
+    }
+
+    nos.forEach(n => n.addEventListener('click', () => {
+      selecionado = selecionado === n.dataset.node ? null : n.dataset.node!;
+      if (selecionado) filtro = null;
+      if (selecionado && emTela) {
+        const detalhes = raiz.querySelector<HTMLElement>('[data-painel="detalhes"]');
+        if (detalhes) detalhes.style.display = '';
+        salvarEstado();
+      }
+      aplicar();
+    }));
+
+    filtros.forEach(b => b.addEventListener('click', () => {
+      filtro = filtro === b.dataset.filtro ? null : b.dataset.filtro!;
+      if (filtro) selecionado = null;
+      aplicar();
+    }));
+
+    raiz.querySelectorAll<HTMLButtonElement>('[data-zoom]').forEach(b => b.addEventListener('click', () => {
+      const acao = b.dataset.zoom;
+      if (acao === '+') aplicarZoom(zoom + 0.1);
+      else if (acao === '-') aplicarZoom(zoom - 0.1);
+      else aplicarZoom(larguraAjustada());
+    }));
+
+    raiz.querySelectorAll<HTMLButtonElement>('[data-limpar]').forEach(b => b.addEventListener('click', () => {
+      selecionado = null;
+      filtro = null;
+      aplicar();
+    }));
+
+    // Painéis flutuantes (modo tela): arrastar, ocultar e lembrar posição
+    const chave = 'fluxo-paineis-v2';
+    const flutuantes = Array.from(raiz.querySelectorAll<HTMLElement>('[data-flutuante]'));
+    const dock = raiz.querySelector<HTMLElement>('[data-dock]');
+
+    type Estado = { x: number; y: number; oculto: boolean };
+    const padrao = (): Record<string, Estado> => ({
+      grupos: { x: window.innerWidth - 464, y: 16, oculto: false },
+      detalhes: { x: 16, y: window.innerHeight - 240, oculto: true },
+    });
+
+    const lerEstado = (): Record<string, Estado> => {
+      try {
+        const salvo = JSON.parse(localStorage.getItem(chave) ?? 'null');
+        return salvo ?? padrao();
+      } catch {
+        return padrao();
+      }
+    };
+
+    const salvarEstado = () => {
+      const estado: Record<string, Estado> = {};
+      flutuantes.forEach(p => {
+        estado[p.dataset.painel!] = { x: p.offsetLeft, y: p.offsetTop, oculto: p.style.display === 'none' };
+      });
+      localStorage.setItem(chave, JSON.stringify(estado));
+    };
+
+    const atualizarDock = () => {
+      dock?.querySelectorAll<HTMLButtonElement>('[data-mostrar]').forEach(b => {
+        const painel = raiz.querySelector<HTMLElement>(`[data-painel="${b.dataset.mostrar}"]`);
+        b.classList.toggle('opacity-40', painel?.style.display === 'none');
+      });
+    };
+
+    const posicionar = (p: HTMLElement, x: number, y: number) => {
+      const maxX = Math.max(0, window.innerWidth - p.offsetWidth);
+      const maxY = Math.max(0, window.innerHeight - 44);
+      p.style.left = `${Math.min(Math.max(0, x), maxX)}px`;
+      p.style.top = `${Math.min(Math.max(0, y), maxY)}px`;
+    };
+
+    const aplicarPaineis = (estado: Record<string, Estado>) => {
+      flutuantes.forEach(p => {
+        const e = estado[p.dataset.painel!] ?? padrao()[p.dataset.painel!];
+        if (e) {
+          posicionar(p, e.x, e.y);
+          p.style.display = e.oculto ? 'none' : '';
+        }
+      });
+      atualizarDock();
+    };
+
+    flutuantes.forEach(p => {
+      const cabecalho = p.querySelector<HTMLElement>('[data-arrastar]')!;
+      const ocultar = p.querySelector<HTMLButtonElement>('[data-ocultar]')!;
+      let inicio: { px: number; py: number; x: number; y: number } | null = null;
+
+      cabecalho.addEventListener('pointerdown', e => {
+        if ((e.target as HTMLElement).closest('button')) return;
+        inicio = { px: e.clientX, py: e.clientY, x: p.offsetLeft, y: p.offsetTop };
+        cabecalho.setPointerCapture(e.pointerId);
+        p.style.zIndex = '35';
+      });
+      cabecalho.addEventListener('pointermove', e => {
+        if (!inicio) return;
+        posicionar(p, inicio.x + e.clientX - inicio.px, inicio.y + e.clientY - inicio.py);
+      });
+      const soltar = () => {
+        if (!inicio) return;
+        inicio = null;
+        p.style.zIndex = '';
+        salvarEstado();
+      };
+      cabecalho.addEventListener('pointerup', soltar);
+      cabecalho.addEventListener('pointercancel', soltar);
+
+      ocultar.addEventListener('click', () => {
+        p.style.display = 'none';
+        salvarEstado();
+        atualizarDock();
+      });
+    });
+
+    dock?.querySelectorAll<HTMLButtonElement>('[data-mostrar]').forEach(b => b.addEventListener('click', () => {
+      const painel = raiz.querySelector<HTMLElement>(`[data-painel="${b.dataset.mostrar}"]`);
+      if (!painel) return;
+      painel.style.display = painel.style.display === 'none' ? '' : 'none';
+      salvarEstado();
+      atualizarDock();
+    }));
+
+    dock?.querySelector<HTMLButtonElement>('[data-restaurar]')?.addEventListener('click', () => {
+      localStorage.removeItem(chave);
+      aplicarPaineis(padrao());
+      salvarEstado();
+    });
+
+    window.addEventListener('resize', () => {
+      flutuantes.forEach(p => posicionar(p, p.offsetLeft, p.offsetTop));
+    });
+
+    if (flutuantes.length) aplicarPaineis(lerEstado());
+
+    // aplicarZoom(larguraAjustada());
+    aplicarZoom(0.9);
+    aplicar();
+  }
+</script>

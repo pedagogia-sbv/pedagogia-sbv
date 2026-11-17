@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+.conteudo {
+  @apply space-y-3 text-sm leading-relaxed text-slate-300;
+}
+
+.conteudo > h1 {
+  display: none;
+}
+
+.conteudo h2 {
+  @apply mt-8 mb-3 border-b border-slate-800 pb-2 text-lg font-semibold text-emerald-300;
+}
+
+.conteudo h3 {
+  @apply mt-6 mb-2 text-base font-semibold text-slate-100;
+}
+
+.conteudo p {
+  @apply text-slate-300;
+}
+
+.conteudo ul,
+.conteudo ol {
+  @apply ml-5 space-y-1;
+}
+
+.conteudo ul {
+  @apply list-disc marker:text-emerald-500;
+}
+
+.conteudo ol {
+  @apply list-decimal marker:text-emerald-500;
+}
+
+.conteudo blockquote {
+  @apply border-l-4 border-emerald-500/60 bg-slate-900 px-4 py-2 italic text-slate-400;
+}
+
+.conteudo strong {
+  @apply text-slate-100;
+}
+
+.conteudo em {
+  @apply text-slate-400;
+}

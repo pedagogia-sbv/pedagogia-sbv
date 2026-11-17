@@ -1,0 +1,58 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { getCollection } from 'astro:content';
+import { listaGrupos } from '../data/grupos';
+
+const componentes = await getCollection('componentes');
+const porGrupo = (nome: string) => componentes.filter(c => c.data.grupo.includes(nome));
+---
+
+<Layout title="Currículo de Referência">
+  <div class="space-y-10">
+    <section class="rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 to-emerald-950/30 p-8 shadow-2xl">
+      <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">Resolução CONSUP nº 41/2021 · IFSP</p>
+      <h1 class="mt-2 text-4xl font-extrabold tracking-tight text-white">Currículo de Referência</h1>
+      <p class="mt-4 max-w-6xl leading-relaxed text-slate-300">
+        O Currículo de Referência do Curso Superior de Licenciatura em Pedagogia estabelece as diretrizes, o perfil do egresso, os núcleos de formação e os <strong class="text-white">Grupos de Conhecimento Essenciais</strong> que estruturam a matriz curricular.
+      </p>
+      <div class="mt-4 grid gap-6 rounded-xl border border-slate-800 bg-slate-950/60 p-5 text-sm text-slate-300 md:grid-cols-2">
+        <p><span class="font-semibold text-emerald-300">Base normativa: </span>A Resolução CONSUP/IFSP nº 41 de 02 de março de 2021 trata do Currículo de Referência para o curso superior de Licenciatura em Pedagogia. O Curso Superior de Licenciatura em Pedagogia tem por objetivo geral O Curso Superior de Licenciatura em Pedagogia visa formar profissionais para atuar no exercício da docência: na educação infantil, nos anos iniciais do ensino fundamental, nas diferentes modalidades educacionais, na gestão escolar, bem como em outras áreas nas quais sejam previstos conhecimentos pedagógicos, em uma perspectiva investigativa, inovadora, inclusiva e democrática</p>
+        <p><span class="font-semibold text-emerald-300">Núcleos de Formação:</span>o Currículo de Referência da Licenciatura em Pedagogia é organizado em seis (6) grupos de conhecimento, que são: Fundamentos da Educação; Didática e Metodologia; Políticas Públicas; Linguagens e Tecnologias; Letramento Acadêmico e Educação Inclusiva.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="mb-6 text-2xl font-bold text-white">Núcleos de Formação</h2>
+      <div class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+        {listaGrupos.map((g, i) => {
+          const comps = porGrupo(g.nome);
+          return (
+            <div class={`flex flex-col rounded-xl border bg-slate-900 p-6 ${g.card}`}>
+              <div class="flex items-center justify-between">
+                <span class={`text-3xl font-black ${g.text} opacity-60`}>{String(i + 1).padStart(2, '0')}</span>
+                <span class="rounded-full bg-slate-800 px-2.5 py-0.5 text-xs text-slate-300">{comps.length} componente(s)</span>
+              </div>
+              <h3 class={`mt-3 text-lg font-bold ${g.text}`}>
+                <a href={`/grupos/${g.nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} class="transition hover:underline">
+                  {g.nome}
+                </a>
+              </h3>
+              <p class="mt-2 flex-grow text-sm leading-relaxed text-slate-300">{g.descricao}</p>
+              {comps.length > 0 && (
+                <ul class="mt-4 flex flex-wrap gap-1.5">
+                  {comps.map(c => (
+                    <li>
+                      <a href={`/componentes/${c.data.sigla.toLowerCase()}`} class="inline-block rounded-md bg-slate-950 px-2 py-1 font-mono text-[11px] text-slate-400 ring-1 ring-slate-800 transition hover:text-emerald-300">
+                        {c.data.sigla}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  </div>
+</Layout>

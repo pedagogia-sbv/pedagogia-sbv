@@ -1,0 +1,81 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { getCollection } from 'astro:content';
+import { grupos, listaGrupos, type GrupoConhecimento } from '../../data/grupos';
+
+export function getStaticPaths() {
+  return listaGrupos.map(g => {
+    // Gerar slug amigável em minúsculas e sem acentos/caracteres especiais
+    const slug = g.nome
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-');
+    return {
+      params: { grupo: slug },
+      props: { grupoInfo: g },
+    };
+  });
+}
+
+const { grupoInfo } = Astro.props;
+const componentes = await getCollection('componentes');
+const compsDoGrupo = componentes.filter(c => c.data.grupo.includes(grupoInfo.nome));
+const fmt1 = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const totalCH = compsDoGrupo.reduce((s, c) => s + c.data.cargaHoraria, 0);
+const totalExt = compsDoGrupo.reduce((s, c) => s + c.data.extensao, 0);
+---
+
+<Layout title={grupoInfo.nome}>
+  <a href="/curriculo" class="mb-6 inline-flex items-center gap-1 text-sm font-medium text-emerald-400 hover:text-emerald-300">
+    &larr; Voltar para o Currículo de Referência
+  </a>
+
+  <div class="space-y-8">
+    <div class={`rounded-2xl border bg-slate-900 p-8 shadow-xl ${grupoInfo.card}`}>
+      <span class={`inline-block rounded-full px-3 py-1 text-xs font-semibold ring-1 ${grupoInfo.badge}`}>Grupo de Conhecimento</span>
+      <h1 class={`mt-3 text-3xl font-extrabold tracking-tight ${grupoInfo.text}`}>{grupoInfo.nome}</h1>
+      <p class="mt-4 leading-relaxed text-slate-300">{grupoInfo.descricao}</p>
+
+      <div class="mt-6 flex flex-wrap gap-4 text-sm text-slate-400">
+        <div>Componentes: <strong class="text-white">{compsDoGrupo.length}</strong></div>
+        <div>Carga Horária Total: <strong class="text-white">{fmt1(totalCH)}h</strong></div>
+        {totalExt > 0 && <div>Extensão Total: <strong class="text-pink-300">{fmt1(totalExt)}h</strong></div>}
+      </div>
+    </div>
+
+    {grupoInfo.conhecimentos && grupoInfo.conhecimentos.length > 0 && (
+      <div class="rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-xl">
+        <h2 class="text-xl font-bold text-white mb-4">Conhecimentos Essenciais</h2>
+        <ul class="list-disc pl-5 space-y-2 text-slate-300">
+          {grupoInfo.conhecimentos.map(item => (
+            <li>{item}</li>
+          ))}
+        </ul>
+      </div>
+    )}
+
+    <div class="rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-xl">
+      <h2 class="text-xl font-bold text-white mb-6">Componentes Curriculares Vinculados</h2>
+      {compsDoGrupo.length === 0 ? (
+        <p class="text-sm text-slate-400">Nenhum componente vinculado a este grupo no momento.</p>
+      ) : (
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {compsDoGrupo.map(c => {
+            const sem = c.data.semestre === null ? (c.data.tipo === 'Eletivo' ? 'Eletiva' : 'Optativa') : `${c.data.semestre}º semestre`;
+            return (
+              <a href={`/componentes/${c.data.sigla.toLowerCase()}`} class="group block rounded-xl border border-slate-800 bg-slate-950 p-5 transition hover:border-emerald-500/50 hover:bg-slate-900">
+                <div class="flex items-start justify-between gap-2">
+                  <span class="font-mono text-xs text-slate-500">{c.data.sigla}</span>
+                  <span class="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">{sem}</span>
+                </div>
+                <h3 class="mt-2 font-bold text-slate-100 group-hover:text-emerald-300">{c.data.nome}</h3>
+                <p class="mt-3 text-xs text-slate-400">{c.data.cargaHoraria} h{c.data.extensao > 0 ? ` · ${c.data.extensao} h ext.` : ''}</p>
+              </a>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  </div>
+</Layout>

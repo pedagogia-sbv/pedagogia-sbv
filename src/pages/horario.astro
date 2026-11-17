@@ -1,0 +1,64 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { getCollection } from 'astro:content';
+import { grupos } from '../data/grupos';
+import { distribuir } from '../data/horario';
+import { tabelaHtml } from '../data/horario-tabela';
+
+const componentes = (await getCollection('componentes')).filter(c => c.data.semestre !== null);
+const badges = Object.fromEntries(componentes.map(c => [c.data.sigla, grupos[c.data.grupo[0]]?.badge ?? 'bg-slate-800 text-slate-300 ring-slate-700']));
+
+const semestres = [1, 2, 3, 4, 5, 6, 7, 8].map(s => {
+  const comps = componentes.filter(c => c.data.semestre === s);
+  const entrada = comps.map(c => ({ sigla: c.data.sigla, presenciais: c.data.presenciais }));
+  const { grade, naoAlocados } = distribuir(entrada);
+  return { s, entrada, html: tabelaHtml(grade, badges, naoAlocados) };
+});
+---
+
+<Layout title="Horário">
+  <div class="space-y-10">
+    <section class="rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 to-emerald-950/30 p-8 shadow-2xl">
+      <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">Distribuição automática</p>
+      <h1 class="mt-2 text-4xl font-extrabold tracking-tight text-white">Horário por semestre</h1>
+      <p class="mt-4 max-w-6xl leading-relaxed text-slate-300">
+        Até 5 aulas presenciais por dia. As disciplinas são distribuídas em blocos contínuos de 2 a 5 aulas no mesmo dia, evitando aulas isoladas. Blocos de 4 ou 5 aulas só são usados quando a divisão não cabe.
+      </p>
+    </section>
+
+    <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      {semestres.map(sem => (
+        <section data-semestre={sem.s} class="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="text-xl font-bold text-white">{sem.s}º Semestre</h2>
+            <button data-redistribuir={sem.s} title="Outra distribuição" class="rounded-lg bg-emerald-600 px-3 py-1.5 font-medium text-white shadow transition hover:bg-emerald-500">⮔</button>
+          </div>
+          <div data-tabela class="mt-4 overflow-x-auto" set:html={sem.html}></div>
+        </section>
+      ))}
+    </div>
+  </div>
+
+  <script type="application/json" id="dados-horario" set:html={JSON.stringify({ badges, semestres: semestres.map(s => ({ s: s.s, entrada: s.entrada })) })}></script>
+</Layout>
+
+<script>
+  import { distribuir } from '../data/horario';
+  import { tabelaHtml } from '../data/horario-tabela';
+
+  const dados = JSON.parse(document.getElementById('dados-horario')!.textContent!) as {
+    badges: Record<string, string>;
+    semestres: { s: number; entrada: { sigla: string; presenciais: number }[] }[];
+  };
+  document.querySelectorAll<HTMLButtonElement>('[data-redistribuir]').forEach(botao => {
+    botao.addEventListener('click', () => {
+      const s = Number(botao.dataset.redistribuir);
+      const sem = dados.semestres.find(x => x.s === s);
+      const alvo = document.querySelector<HTMLElement>(`[data-semestre="${s}"] [data-tabela]`);
+      if (!sem || !alvo) return;
+      const seed = Math.floor(Math.random() * 1_000_000_000) + 1;
+      const { grade, naoAlocados } = distribuir(sem.entrada, seed);
+      alvo.innerHTML = tabelaHtml(grade, dados.badges, naoAlocados);
+    });
+  });
+</script>

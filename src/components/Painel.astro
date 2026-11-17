@@ -1,0 +1,31 @@
+---
+interface Props {
+  nome: string;
+  titulo: string;
+  flutuante?: boolean;
+  classe?: string;
+}
+
+const { nome, titulo, flutuante = false, classe = '' } = Astro.props;
+---
+
+{
+  flutuante ? (
+    <section data-painel={nome} data-flutuante class={`fixed z-30 flex flex-col overflow-hidden rounded-xl border border-slate-700 bg-slate-900/95 shadow-2xl backdrop-blur ${classe}`}>
+      <header data-arrastar class="flex cursor-move select-none items-center justify-between gap-2 border-b border-slate-800 px-3 py-2">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">⋮⋮ {titulo}</span>
+        <button data-ocultar type="button" aria-label={`Ocultar ${titulo}`} class="rounded px-2 text-base leading-none text-slate-400 transition hover:bg-slate-800 hover:text-white">–</button>
+      </header>
+      <div data-corpo class="p-3">
+        <slot />
+      </div>
+    </section>
+  ) : (
+    <section data-painel={nome} class={`rounded-xl border border-slate-800 bg-slate-900 p-4 ${classe}`}>
+      <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500">{titulo}</h3>
+      <div data-corpo class="mt-3">
+        <slot />
+      </div>
+    </section>
+  )
+}
