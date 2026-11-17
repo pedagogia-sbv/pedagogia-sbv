@@ -33,7 +33,7 @@ const porGrupo = (nome: string) => componentes.filter(c => c.data.grupo.includes
                 <span class="rounded-full bg-slate-800 px-2.5 py-0.5 text-xs text-slate-300">{comps.length} componente(s)</span>
               </div>
               <h3 class={`mt-3 text-lg font-bold ${g.text}`}>
-                <a href={`/grupos/${g.nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} class="transition hover:underline">
+                <a href={`grupos/${g.nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} class="transition hover:underline">
                   {g.nome}
                 </a>
               </h3>
@@ -42,7 +42,7 @@ const porGrupo = (nome: string) => componentes.filter(c => c.data.grupo.includes
                 <ul class="mt-4 flex flex-wrap gap-1.5">
                   {comps.map(c => (
                     <li>
-                      <a href={`/componentes/${c.data.sigla.toLowerCase()}`} class="inline-block rounded-md bg-slate-950 px-2 py-1 font-mono text-[11px] text-slate-400 ring-1 ring-slate-800 transition hover:text-emerald-300">
+                      <a href={`componentes/${c.data.sigla.toLowerCase()}`} class="inline-block rounded-md bg-slate-950 px-2 py-1 font-mono text-[11px] text-slate-400 ring-1 ring-slate-800 transition hover:text-emerald-300">
                         {c.data.sigla}
                       </a>
                     </li>

@@ -27,7 +27,7 @@ const totalExt = compsDoGrupo.reduce((s, c) => s + c.data.extensao, 0);
 ---
 
 <Layout title={grupoInfo.nome}>
-  <a href="/curriculo" class="mb-6 inline-flex items-center gap-1 text-sm font-medium text-emerald-400 hover:text-emerald-300">
+  <a href="curriculo" class="mb-6 inline-flex items-center gap-1 text-sm font-medium text-emerald-400 hover:text-emerald-300">
     &larr; Voltar para o Currículo de Referência
   </a>
 
@@ -64,7 +64,7 @@ const totalExt = compsDoGrupo.reduce((s, c) => s + c.data.extensao, 0);
           {compsDoGrupo.map(c => {
             const sem = c.data.semestre === null ? (c.data.tipo === 'Eletivo' ? 'Eletiva' : 'Optativa') : `${c.data.semestre}º semestre`;
             return (
-              <a href={`/componentes/${c.data.sigla.toLowerCase()}`} class="group block rounded-xl border border-slate-800 bg-slate-950 p-5 transition hover:border-emerald-500/50 hover:bg-slate-900">
+              <a href={`componentes/${c.data.sigla.toLowerCase()}`} class="group block rounded-xl border border-slate-800 bg-slate-950 p-5 transition hover:border-emerald-500/50 hover:bg-slate-900">
                 <div class="flex items-start justify-between gap-2">
                   <span class="font-mono text-xs text-slate-500">{c.data.sigla}</span>
                   <span class="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300">{sem}</span>

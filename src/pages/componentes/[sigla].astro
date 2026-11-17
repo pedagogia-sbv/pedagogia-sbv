@@ -28,7 +28,7 @@ const extensaoSemestre = doSemestre.reduce((s, o) => s + o.data.extensao, 0);
 ---
 
 <Layout title={c.data.nome}>
-  <a href="/" class="mb-6 inline-flex items-center gap-1 text-sm font-medium text-emerald-400 hover:text-emerald-300">
+  <a href="" class="mb-6 inline-flex items-center gap-1 text-sm font-medium text-emerald-400 hover:text-emerald-300">
     &larr; Voltar para a estrutura curricular
   </a>
 
@@ -42,7 +42,7 @@ const extensaoSemestre = doSemestre.reduce((s, o) => s + o.data.extensao, 0);
           const badgeClass = g && g.badge ? g.badge : 'bg-slate-800 text-slate-300 ring-slate-700';
           const grupoSlug = nomeGrupo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
           return (
-            <a href={`/grupos/${grupoSlug}`} class={`inline-block rounded-full px-3 py-1 text-sm font-medium ring-1 transition hover:opacity-80 ${badgeClass}`}>
+            <a href={`grupos/${grupoSlug}`} class={`inline-block rounded-full px-3 py-1 text-sm font-medium ring-1 transition hover:opacity-80 ${badgeClass}`}>
               {nomeGrupo}
             </a>
           );
@@ -93,7 +93,7 @@ const extensaoSemestre = doSemestre.reduce((s, o) => s + o.data.extensao, 0);
           <ul class="mt-3 space-y-2">
             {preRequisitos.map(p => (
               <li>
-                <a href={`/componentes/${p!.data.sigla.toLowerCase()}`} class="flex items-center justify-between rounded-lg bg-slate-800/60 px-3 py-2 text-sm text-slate-200 transition hover:bg-slate-800 hover:text-emerald-300">
+                <a href={`componentes/${p!.data.sigla.toLowerCase()}`} class="flex items-center justify-between rounded-lg bg-slate-800/60 px-3 py-2 text-sm text-slate-200 transition hover:bg-slate-800 hover:text-emerald-300">
                   <span>{p!.data.nome}</span>
                   <span class="font-mono text-xs text-slate-500">{p!.data.sigla}</span>
                 </a>
@@ -111,7 +111,7 @@ const extensaoSemestre = doSemestre.reduce((s, o) => s + o.data.extensao, 0);
           <ul class="mt-3 space-y-2">
             {dependentes.map(d => (
               <li>
-                <a href={`/componentes/${d.data.sigla.toLowerCase()}`} class="flex items-center justify-between rounded-lg bg-slate-800/60 px-3 py-2 text-sm text-slate-200 transition hover:bg-slate-800 hover:text-emerald-300">
+                <a href={`componentes/${d.data.sigla.toLowerCase()}`} class="flex items-center justify-between rounded-lg bg-slate-800/60 px-3 py-2 text-sm text-slate-200 transition hover:bg-slate-800 hover:text-emerald-300">
                   <span>{d.data.nome}</span>
                   <span class="font-mono text-xs text-slate-500">{d.data.sigla}</span>
                 </a>
