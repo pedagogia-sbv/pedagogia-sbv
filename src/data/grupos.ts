@@ -21,7 +21,7 @@ export interface GrupoInfo {
 export const grupos: Record<GrupoConhecimento, GrupoInfo> = {
   'Fundamentos da Educação': {
     nome: 'Fundamentos da Educação',
-    key: 'grpAlgProg',
+    key: 'grpFundEdu',
     mermaid: 'fill:#ffedd5,stroke:#ea580c,stroke-width:2px,color:#9a3412',
     badge: 'bg-orange-500/15 text-orange-300 ring-orange-500/30',
     card: 'border-orange-500/40',
@@ -29,11 +29,9 @@ export const grupos: Record<GrupoConhecimento, GrupoInfo> = {
     swatch: 'bg-orange-200 border-orange-500',
     descricao: '...',
     conhecimentos: [
-      'Raciocínio lógico e resolução de problemas',
-      'Programação estruturada e modularização',
-      'Programação orientada a objetos',
-      'Tratamento de exceções e depuração',
-      'Estruturas de dados lineares e não lineares',
+      'Concepções gerais de educação: abordagem histórica, filosófica e sociológica',
+      'Tendências pedagógicas: perspectivas filosóficas, históricas, psicológicas e sociológicas',
+      'Educação e profissão docente: construção histórico-política e desafios atuais',
     ],
   },
   'Didática e Metodologia': {
@@ -47,10 +45,8 @@ export const grupos: Record<GrupoConhecimento, GrupoInfo> = {
     descricao: '...',
     conhecimentos: [
       'A Didática como campo do conhecimento e suas implicações para a formação do pedagogo',
-      'Programação de scripts para o cliente (JavaScript)',
-      'Arquitetura e desenvolvimento web front-end e back-end',
-      'Consumo e criação de serviços web e APIs',
-      'Frameworks de desenvolvimento web e usabilidade',
+      'Conhecimento científico e transposição didática',
+      'Organização do trabalho pedagógico: tempos, recursos, espaços e dificuldades',
     ],
   },
   'Políticas Públicas': {
@@ -63,11 +59,9 @@ export const grupos: Record<GrupoConhecimento, GrupoInfo> = {
     swatch: 'bg-emerald-200 border-emerald-500',
     descricao: '...',
     conhecimentos: [
-      'Desenvolvimento de aplicações para plataformas móveis',
-      'Alocação de recursos e gerenciamento de ciclo de vida',
-      'Design e implementação de interfaces responsivas',
-      'Uso de sensores e recursos nativos do dispositivo',
-      'Integração e consumo de serviços remotos em mobilidade',
+      'Política públicas, organização e financiamento da educação brasileira',
+      'Legislação educacional',
+      'Tendências pedagógicas na organização curricular: implicações nas proposições curriculares oficiais',
     ],
   },
   'Linguagens e Tecnologias': {
@@ -80,11 +74,9 @@ export const grupos: Record<GrupoConhecimento, GrupoInfo> = {
     swatch: 'bg-yellow-200 border-yellow-500',
     descricao: '...',
     conhecimentos: [
-      'Modelagem conceitual, lógica e física de dados',
-      'Normalização e formas normais',
-      'Linguagem de consulta estruturada (SQL)',
-      'Controle de transações, concorrência e integridade',
-      'Segurança de dados e armazenamento avançado',
+      'Língua Portuguesa: leitura e produção de textos',
+      'Gêneros profissionais: leitura e produção de textos',
+      'Literatura infantojuvenil: obras, autores, modos de ler e de produzir',
     ],
   },
   'Letramento Acadêmico': {
@@ -97,11 +89,9 @@ export const grupos: Record<GrupoConhecimento, GrupoInfo> = {
     swatch: 'bg-purple-200 border-purple-500',
     descricao: '...',
     conhecimentos: [
-      'Engenharia de requisitos e elicitação',
-      'Modelagem orientada a objetos com UML',
-      'Processos ágeis de desenvolvimento de software',
-      'Testes de software, garantia e controle de qualidade',
-      'Interação humano-computador e usabilidade',
+      'Especificidades da pesquisa em educação',
+      'Metodologia do trabalho científico',
+      'Linguagem científica, pedagógica e educacional',
     ],
   },
   'Educação Inclusiva': {
@@ -114,11 +104,9 @@ export const grupos: Record<GrupoConhecimento, GrupoInfo> = {
     swatch: 'bg-sky-200 border-sky-500',
     descricao: '...',
     conhecimentos: [
-      'Arquitetura de hardware e sistemas operacionais',
-      'Redes de computadores, protocolos e roteamento',
-      'Instalação e administração de servidores web',
-      'Segurança da informação, criptografia e auditoria',
-      'Sistemas distribuídos e embarcados',
+      'O paradigma da Educação Inclusiva e suas implicações para o direito à educação: perspectivas formal e crítica',
+      'Fundamentos históricos, políticos e pedagógicos da Educação Especial e do Atendimento Educacional Especializado',
+      'Dificuldades de Aprendizagem: conceituação e atuação pedagógica',
     ],
   },
 };

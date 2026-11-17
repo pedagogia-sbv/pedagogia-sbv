@@ -7,7 +7,7 @@ const todos = (await getCollection('componentes')).sort((a, b) => a.data.sigla.l
 const porId = new Map(todos.map(c => [c.data.sigla, c]));
 const nomeDe = (sigla: string) => porId.get(sigla)?.data.nome ?? sigla;
 
-const META_EXTENSAO = 210;
+const META_EXTENSAO = 320;
 const fmt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 
 const totalCH = todos.reduce((s, c) => s + c.data.cargaHoraria, 0);

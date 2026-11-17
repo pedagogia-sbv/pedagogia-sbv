@@ -4,14 +4,14 @@ nome: "Libras"
 semestre: 2
 tipo: "Obrigatório"
 grupo: "Educação Inclusiva"
-presencial: 45
-ead: 15
+presencial: 60
+ead: 0
 extensao: 15
 cargaHoraria: 60
 docentes: 1
 aulassemanais: 4
 totalaulas: 60
-presenciais: 3
+presenciais: 4
 metodologia: "T/P"
 lab: "informática"
 prerequisitos: []
